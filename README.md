@@ -58,7 +58,7 @@ Cloudflare dashboard → your Worker → **Settings → Variables and Secrets**:
 | `COOKIE_ENCRYPTION_KEY` | Secret | Any long random string, e.g. the output of `openssl rand -hex 32` |
 | `MCP_RESOURCE` | Text | Optional. Only needed behind a custom domain: `https://<your-domain>/mcp` |
 
-Variables and secrets take effect right after you save them.
+Save each one with **Deploy** (not "Save as draft"). Then open **Deployments** and check that the newest version, the one that added the last secret, shows as active. If not: **⋯ → Promote version**.
 
 ### 4. Connect Claude
 
@@ -70,6 +70,15 @@ claude.ai → **Settings → Connectors → Add custom connector** → URL `http
 - It asks Google for offline access, stores the refresh token inside the encrypted MCP grant, and refreshes the 1-hour access token automatically.
 - Scopes: `openid email profile https://www.googleapis.com/auth/tasks`.
 - Based on Cloudflare's [remote-mcp-google-oauth](https://github.com/cloudflare/ai/tree/main/demos/remote-mcp-google-oauth) demo.
+
+## Troubleshooting
+
+| Error | Fix |
+| --- | --- |
+| `cookieSecret is required for signing cookies` | `COOKIE_ENCRYPTION_KEY` is missing from the running version. Deployments → newest version → ⋯ → Promote version. |
+| `This Google account is not allowed` | Add the account to `ALLOWED_EMAILS`. |
+| Google says `redirect_uri_mismatch` | The redirect URI on your Google client must be exactly `https://gtasks-mcp.<subdomain>.workers.dev/callback`. |
+| Google says the app is blocked / access denied | Add your account as a test user (Audience page), or publish the app. |
 
 ## Local development
 
