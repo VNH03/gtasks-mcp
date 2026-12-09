@@ -14,6 +14,20 @@ It runs on your own free Cloudflare account and logs in with your own Google acc
 - Create, rename and delete lists
 - Clear finished tasks
 
+## How is this different from Google's own Tasks MCP?
+
+Google has an [official Tasks MCP server](https://developers.google.com/workspace/tasks/guides/configure-mcp-server). Use it if you only need to add, edit and tick off tasks. Use this one if you also organize your lists:
+
+| | This | Google's |
+| --- | --- | --- |
+| Add, edit, complete, delete, restore tasks | Yes | Yes |
+| Create, rename, delete lists | Yes | No |
+| Move tasks between lists | Yes | No |
+| Clear all finished tasks at once | Yes | No |
+| Search by word or #tag, filter by due date | Yes | No |
+| Change or add tools yourself | Yes | No |
+| Maintained by Google | No | Yes |
+
 ## Setup (about 10 minutes)
 
 You need a Google account, a GitHub account and a free [Cloudflare](https://dash.cloudflare.com) account.
