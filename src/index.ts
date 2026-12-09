@@ -260,20 +260,25 @@ function createServer() {
 
 const mcpHandler = createMcpHandler(createServer);
 
-if (!env.MCP_RESOURCE) {
-	console.error("MCP_RESOURCE is not set. Add it in Worker -> Settings -> Variables, e.g. https://gtasks-mcp.<subdomain>.workers.dev/mcp");
-}
+// The OAuth provider binds tokens to the server's /mcp URL. Use MCP_RESOURCE if set,
+// otherwise derive it from the first request, so no configuration is needed.
+let provider: OAuthProvider<Env> | undefined;
 
-export default new OAuthProvider<Env>({
-	apiHandler: {
-		fetch(request: Request, env: Env, ctx: ExecutionContext) {
-			return mcpHandler(request, env, ctx);
-		},
+export default {
+	fetch(request: Request, env: Env, ctx: ExecutionContext) {
+		provider ??= new OAuthProvider<Env>({
+			apiHandler: {
+				fetch(request: Request, env: Env, ctx: ExecutionContext) {
+					return mcpHandler(request, env, ctx);
+				},
+			},
+			apiRoute: "/mcp",
+			authorizeEndpoint: "/authorize",
+			clientRegistrationEndpoint: "/register",
+			defaultHandler: GoogleHandler as any,
+			tokenEndpoint: "/token",
+			resourceMetadata: { resource: env.MCP_RESOURCE || new URL("/mcp", request.url).href },
+		});
+		return provider.fetch(request, env, ctx);
 	},
-	apiRoute: "/mcp",
-	authorizeEndpoint: "/authorize",
-	clientRegistrationEndpoint: "/register",
-	defaultHandler: GoogleHandler as any,
-	tokenEndpoint: "/token",
-	resourceMetadata: { resource: env.MCP_RESOURCE },
-});
+};

@@ -1,5 +1,7 @@
 # gtasks-mcp
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/VNH03/gtasks-mcp)
+
 A remote [MCP](https://modelcontextprotocol.io) server that lets Claude read and manage your **Google Tasks** from any device: claude.ai on the web, the desktop app, iPhone and iPad.
 
 It runs on your own free Cloudflare Workers account and signs in with your own Google OAuth app. No third-party server sees your tasks.
@@ -27,9 +29,11 @@ You need a Google account, a free [Cloudflare](https://dash.cloudflare.com) acco
 
 ### 1. Deploy the Worker
 
-1. Fork this repository.
-2. Cloudflare dashboard → **Workers & Pages → Create application → Import a repository**, pick your fork and keep the name `gtasks-mcp`. Cloudflare builds it and creates the KV store automatically.
-3. Your server is now at `https://gtasks-mcp.<subdomain>.workers.dev`.
+Click **Deploy to Cloudflare** above. It copies this repository to your GitHub account, creates the Worker and its KV store, and sets up automatic deploys. You can leave the secrets blank for now and add them in step 3.
+
+Your server is now at `https://gtasks-mcp.<subdomain>.workers.dev`.
+
+(Manual alternative: fork the repo, then Cloudflare dashboard → **Workers & Pages → Create application → Connect GitHub** and pick your fork.)
 
 ### 2. Create a Google OAuth client
 
@@ -48,13 +52,13 @@ Cloudflare dashboard → your Worker → **Settings → Variables and Secrets**:
 
 | Name | Type | Value |
 | --- | --- | --- |
-| `MCP_RESOURCE` | Text | `https://gtasks-mcp.<subdomain>.workers.dev/mcp` |
 | `ALLOWED_EMAILS` | Text | Your Google email. Comma-separate several. Only these accounts can connect. |
 | `GOOGLE_CLIENT_ID` | Secret | From step 2 |
 | `GOOGLE_CLIENT_SECRET` | Secret | From step 2 |
 | `COOKIE_ENCRYPTION_KEY` | Secret | Any long random string, e.g. the output of `openssl rand -hex 32` |
+| `MCP_RESOURCE` | Text | Optional. Only needed behind a custom domain: `https://<your-domain>/mcp` |
 
-Then redeploy: **Deployments → … → Retry deployment**, or push any commit.
+Variables and secrets take effect right after you save them.
 
 ### 4. Connect Claude
 
