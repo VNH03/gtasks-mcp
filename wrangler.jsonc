@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gtasks-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-03-10",
+  "compatibility_flags": ["nodejs_compat"],
+  // MCP_RESOURCE and ALLOWED_EMAILS are set in the Cloudflare dashboard
+  // (Worker -> Settings -> Variables and Secrets), so personal values stay out of the repo.
+  "keep_vars": true,
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  "observability": { "enabled": true },
+  "dev": { "port": 8788 }
+}

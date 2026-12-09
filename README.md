@@ -1,41 +1,82 @@
 # gtasks-mcp
 
-Self-hosted Google Tasks MCP server for Claude Desktop. Runs locally, uses your own Google OAuth client. No third-party server.
+A remote [MCP](https://modelcontextprotocol.io) server that lets Claude read and manage your **Google Tasks** from any device: claude.ai on the web, the desktop app, iPhone and iPad.
 
-## Get your own OAuth client (one time)
+It runs on your own free Cloudflare Workers account and signs in with your own Google OAuth app. No third-party server sees your tasks.
 
-Everyone uses their own Google Cloud OAuth client. Nothing in this repo gives access to anyone else's account.
+## Tools
 
-1. console.cloud.google.com → create a project.
-2. APIs & Services → Library → enable **Google Tasks API**.
-3. Google Auth Platform → Get started: app name, your email, audience **External**. Add yourself under Audience → Test users.
-4. Clients → Create client → **Desktop app** → Download JSON, rename it to `credentials.json`.
-5. Optional: in Testing mode the token expires every 7 days. To avoid that, add a home page and privacy policy link on the Branding page, then Audience → Publish app.
+| Tool | What it does |
+| --- | --- |
+| `list_task_lists` | List all task lists |
+| `list_tasks` | List tasks in a list, optionally by due date range |
+| `create_task` | Create a task or subtask, with notes and due date |
+| `update_task` | Change title, notes, due date or status |
+| `complete_task` | Mark a task as done |
+| `delete_task` | Delete a task |
+| `move_task` | Move a task to another list, under a parent, or reorder it |
+| `create_task_list` | Create a task list |
+| `rename_task_list` | Rename a task list |
+| `clear_completed` | Hide completed tasks in a list |
 
-## Setup (Windows)
+Dates use `YYYY-MM-DD`. Google Tasks stores the date only, not the time.
 
-Requires Python 3.10+ (tick "Add python.exe to PATH" when installing).
+## Setup
 
-1. Put `gtasks_mcp.py` and `credentials.json` (OAuth Desktop client from Google Cloud) in one folder, e.g. `C:\Users\<you>\gtasks`.
-2. In PowerShell, inside that folder:
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\pip install "mcp<2" google-api-python-client google-auth-oauthlib
-   .\.venv\Scripts\python gtasks_mcp.py auth
-   ```
-3. Claude Desktop → Settings → Developer → Edit Config:
-   ```json
-   {
-     "mcpServers": {
-       "google-tasks": {
-         "command": "C:\\Users\\<you>\\gtasks\\.venv\\Scripts\\python.exe",
-         "args": ["C:\\Users\\<you>\\gtasks\\gtasks_mcp.py"]
-       }
-     }
-   }
-   ```
-4. Quit Claude Desktop fully and reopen.
+You need a Google account, a free [Cloudflare](https://dash.cloudflare.com) account and a GitHub account. In the steps below, replace `<subdomain>` with your workers.dev subdomain (Cloudflare dashboard → Workers & Pages → Account details).
 
-If the OAuth app is in Testing mode, the token expires after 7 days: rerun `python gtasks_mcp.py auth`.
+### 1. Deploy the Worker
 
-Never commit `credentials.json` or `token.json` (already in `.gitignore`).
+1. Fork this repository.
+2. Cloudflare dashboard → **Workers & Pages → Create application → Import a repository**, pick your fork and keep the name `gtasks-mcp`. Cloudflare builds it and creates the KV store automatically.
+3. Your server is now at `https://gtasks-mcp.<subdomain>.workers.dev`.
+
+### 2. Create a Google OAuth client
+
+1. [Google Cloud console](https://console.cloud.google.com) → create a project.
+2. **APIs & Services → Library** → enable **Google Tasks API**.
+3. **Google Auth Platform → Get started**: app name, your email, audience **External**. Under **Audience**, add your own account as a test user.
+4. **Clients → Create client → Web application**. Add this authorized redirect URI:
+   `https://gtasks-mcp.<subdomain>.workers.dev/callback`
+5. Copy the client ID and client secret.
+
+Optional: while the app is in **Testing**, Google asks you to sign in again every 7 days. To avoid that, add a home page and privacy policy URL on the **Branding** page (and `workers.dev` or your own domain under authorized domains), then **Audience → Publish app**.
+
+### 3. Add variables and secrets
+
+Cloudflare dashboard → your Worker → **Settings → Variables and Secrets**:
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `MCP_RESOURCE` | Text | `https://gtasks-mcp.<subdomain>.workers.dev/mcp` |
+| `ALLOWED_EMAILS` | Text | Your Google email. Comma-separate several. Only these accounts can connect. |
+| `GOOGLE_CLIENT_ID` | Secret | From step 2 |
+| `GOOGLE_CLIENT_SECRET` | Secret | From step 2 |
+| `COOKIE_ENCRYPTION_KEY` | Secret | Any long random string, e.g. the output of `openssl rand -hex 32` |
+
+Then redeploy: **Deployments → … → Retry deployment**, or push any commit.
+
+### 4. Connect Claude
+
+claude.ai → **Settings → Connectors → Add custom connector** → URL `https://gtasks-mcp.<subdomain>.workers.dev/mcp`. Sign in with Google when asked. The connector then works in every Claude app signed in to the same account.
+
+## How it works
+
+- The Worker is an OAuth server for Claude and an OAuth client for Google ([workers-oauth-provider](https://github.com/cloudflare/workers-oauth-provider)).
+- It asks Google for offline access, stores the refresh token inside the encrypted MCP grant, and refreshes the 1-hour access token automatically.
+- Scopes: `openid email profile https://www.googleapis.com/auth/tasks`.
+- Based on Cloudflare's [remote-mcp-google-oauth](https://github.com/cloudflare/ai/tree/main/demos/remote-mcp-google-oauth) demo.
+
+## Local development
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars   # fill in your values
+npx wrangler dev                  # http://localhost:8788/mcp
+```
+
+For local use, add `http://localhost:8788/callback` as a redirect URI on your Google client.
+
+## License
+
+MIT
