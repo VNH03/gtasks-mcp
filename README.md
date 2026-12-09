@@ -8,9 +8,10 @@ It runs on your own free Cloudflare account and logs in with your own Google acc
 
 ## What Claude can do
 
-- See your task lists and tasks (filter by due date)
-- Add, edit, complete, move and delete tasks
-- Create and rename lists
+- See your lists and tasks, filter by due date, search by word or #tag
+- Add, edit, complete, un-complete, move and delete tasks
+- Restore deleted tasks
+- Create, rename and delete lists
 - Clear finished tasks
 
 ## Setup (about 10 minutes)

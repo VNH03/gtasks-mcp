@@ -64,7 +64,7 @@ async function gapi(path: string, init: RequestInit = {}, query?: Record<string,
 
 const due = (d?: string) => (d ? (d.includes("T") ? d : `${d}T00:00:00.000Z`) : undefined);
 
-type Task = { id: string; title?: string; status?: string; due?: string; notes?: string; parent?: string; completed?: string };
+type Task = { id: string; title?: string; status?: string; due?: string; notes?: string; parent?: string; completed?: string; deleted?: boolean };
 const fmt = (t: Task) => ({
 	id: t.id,
 	title: t.title,
@@ -73,7 +73,21 @@ const fmt = (t: Task) => ({
 	notes: t.notes ?? null,
 	parent: t.parent ?? null,
 	completed: t.completed ?? null,
+	...(t.deleted ? { deleted: true } : {}),
 });
+
+const taskPath = (list: string, id: string) => `/lists/${encodeURIComponent(list)}/tasks/${encodeURIComponent(id)}`;
+
+async function allTasks(list_id: string, extra: Record<string, string> = {}) {
+	const out: Task[] = [];
+	let pageToken: string | undefined;
+	do {
+		const r = (await gapi(`/lists/${encodeURIComponent(list_id)}/tasks`, {}, { maxResults: "100", pageToken, ...extra })) as any;
+		out.push(...(r.items ?? []));
+		pageToken = r.nextPageToken;
+	} while (pageToken);
+	return out;
+}
 
 const ok = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
 
@@ -107,11 +121,12 @@ function createServer() {
 			inputSchema: z.object({
 				list_id: listId,
 				show_completed: z.boolean().default(false),
+				show_deleted: z.boolean().default(false).describe("Include deleted tasks (to find one to undelete)"),
 				due_after: date.optional(),
 				due_before: date.optional(),
 			}),
 		},
-		async ({ list_id, show_completed, due_after, due_before }) => {
+		async ({ list_id, show_completed, show_deleted, due_after, due_before }) => {
 			const out: ReturnType<typeof fmt>[] = [];
 			let pageToken: string | undefined;
 			do {
@@ -119,6 +134,7 @@ function createServer() {
 					maxResults: "100",
 					showCompleted: String(show_completed),
 					showHidden: String(show_completed),
+					showDeleted: String(show_deleted),
 					dueMin: due(due_after),
 					dueMax: due(due_before),
 					pageToken,
@@ -243,6 +259,73 @@ function createServer() {
 				body: JSON.stringify({ title }),
 			})) as any;
 			return ok({ id: r.id, title: r.title });
+		},
+	);
+
+	server.registerTool(
+		"get_task",
+		{ description: "Get one task with all its details.", inputSchema: z.object({ task_id: z.string(), list_id: listId }) },
+		async ({ task_id, list_id }) => ok(fmt((await gapi(taskPath(list_id, task_id))) as Task)),
+	);
+
+	server.registerTool(
+		"search_tasks",
+		{
+			description: "Find tasks whose title or notes contain the text (case-insensitive), e.g. a word or a #tag. Searches all lists unless list_id is given.",
+			inputSchema: z.object({
+				query: z.string(),
+				list_id: z.string().optional(),
+				show_completed: z.boolean().default(false),
+			}),
+		},
+		async ({ query, list_id, show_completed }) => {
+			const q = query.toLowerCase();
+			const lists = list_id
+				? [{ id: list_id, title: "" }]
+				: (((await gapi("/users/@me/lists", {}, { maxResults: "100" })) as any).items ?? []);
+			const hits: unknown[] = [];
+			for (const l of lists) {
+				const ts = await allTasks(l.id, { showCompleted: String(show_completed), showHidden: String(show_completed) });
+				for (const t of ts)
+					if (`${t.title ?? ""} ${t.notes ?? ""}`.toLowerCase().includes(q)) hits.push({ ...fmt(t), list_id: l.id, list: l.title });
+			}
+			return ok(hits);
+		},
+	);
+
+	server.registerTool(
+		"uncomplete_task",
+		{ description: "Mark a completed task as not done again.", inputSchema: z.object({ task_id: z.string(), list_id: listId }) },
+		async ({ task_id, list_id }) => {
+			const t = (await gapi(taskPath(list_id, task_id), {
+				method: "PATCH",
+				body: JSON.stringify({ status: "needsAction", completed: null }),
+			})) as Task;
+			return ok(fmt(t));
+		},
+	);
+
+	server.registerTool(
+		"undelete_task",
+		{
+			description: "Restore a deleted task. Find its id with list_tasks(show_deleted=true).",
+			inputSchema: z.object({ task_id: z.string(), list_id: listId }),
+		},
+		async ({ task_id, list_id }) => {
+			const t = (await gapi(taskPath(list_id, task_id), {
+				method: "PATCH",
+				body: JSON.stringify({ deleted: false }),
+			})) as Task;
+			return ok(fmt(t));
+		},
+	);
+
+	server.registerTool(
+		"delete_task_list",
+		{ description: "Delete a whole task list and every task in it. Cannot be undone.", inputSchema: z.object({ list_id: z.string() }) },
+		async ({ list_id }) => {
+			await gapi(`/users/@me/lists/${encodeURIComponent(list_id)}`, { method: "DELETE" });
+			return ok("deleted");
 		},
 	);
 
